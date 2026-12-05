@@ -78,12 +78,7 @@ h3{margin:4px 0 0;font-size:16px}
 
   <!-- Dashboard -->
   <div id="dash" class="pad hide">
-    <div id="gate" class="pad" style="padding:0">
-      <div><label>รหัส PIN ผู้ดูแล</label><input id="pin" type="password" placeholder="กรอก PIN เพื่อดู Dashboard" autocomplete="off"></div>
-      <div id="gmsg" class="msg"></div>
-      <button id="go" type="button">เข้าสู่ Dashboard</button>
-    </div>
-    <div id="board" class="hide" style="display:grid;gap:14px">
+    <div id="board" style="display:grid;gap:14px">
       <div class="kpis" id="kpis"></div>
       <h3>จำนวนตามธนาคาร <span class="hint">(คลิกแท่งเพื่อกรอง)</span></h3>
       <div class="bars" id="bars"></div>
@@ -114,8 +109,8 @@ function show(el,t,c){el.className='msg '+c;el.textContent=t;el.style.display='b
 /* tabs */
 function tab(n){$('t1').classList.toggle('on',n==1);$('t2').classList.toggle('on',n==2);
   $('f').classList.toggle('hide',n!=1);$('dash').classList.toggle('hide',n!=2);
-  $('card').classList.toggle('wide',n==2&&!$('board').classList.contains('hide'))}
-$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
+  $('card').classList.toggle('wide',n==2)}
+$('t1').onclick=()=>tab(1);$('t2').onclick=()=>{tab(2);load()};
 
 /* form */
 const f=$('f');
@@ -135,10 +130,10 @@ f.addEventListener('submit',async e=>{
 });
 
 /* dashboard */
-let ALL=[],PIN='',dupIds=new Set();
+let ALL=[],dupIds=new Set();
 async function load(){
-  const {data,error}=await sb.rpc('get_bank_survey',{p_pin:PIN});
-  if(error){show($('gmsg'),error.message.includes('PIN')?'PIN ไม่ถูกต้อง':'โหลดไม่สำเร็จ: '+error.message,'err');return false}
+  const {data,error}=await sb.from('bank_survey_m1').select('*').order('created_at',{ascending:false}).limit(5000);
+  if(error){$('count').textContent='โหลดไม่สำเร็จ: '+error.message;return false}
   ALL=data;
   const c={};ALL.forEach(r=>c[r.student_id]=(c[r.student_id]||0)+1);
   dupIds=new Set(Object.keys(c).filter(k=>c[k]>1));
@@ -165,12 +160,6 @@ function render(){
   $('tb').innerHTML=rows.map((r,i)=>`<tr class="${dupIds.has(r.student_id)?'dup':''}"><td>${i+1}</td><td>${esc(r.prefix+r.first_name+' '+r.last_name)}</td><td>${esc(r.student_id)}${dupIds.has(r.student_id)?' <span class="tag">ซ้ำ</span>':''}</td><td>${esc(r.bank_name)}</td><td>${full?esc(r.account_no):'••••'+esc(r.account_no.slice(-4))}</td><td>${new Date(r.created_at).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'})}</td></tr>`).join('');
   $('count').textContent=`แสดง ${rows.length} จาก ${ALL.length} รายการ`;
 }
-$('go').onclick=async()=>{
-  PIN=$('pin').value;$('go').disabled=true;
-  const ok=await load();$('go').disabled=false;
-  if(ok){$('gate').classList.add('hide');$('board').classList.remove('hide');$('card').classList.add('wide')}
-};
-$('pin').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
 ['q','fb','fp','fd','fs'].forEach(i=>$(i).addEventListener('input',render));
 $('bars').onclick=e=>{const b=e.target.closest('.b');if(b){$('fb').value=b.dataset.b;render()}};
 $('reset').onclick=()=>{$('q').value='';$('fb').value='';$('fp').value='';$('fd').checked=false;render()};
