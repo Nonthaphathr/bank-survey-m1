@@ -43,6 +43,7 @@ table{width:100%;border-collapse:collapse;font-size:14.5px}
 th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #e5e7eb;white-space:nowrap}
 th{background:#f8fafc;position:sticky;top:0}
 tr.dup td{background:#fef9c3}
+.slip img{height:44px;border-radius:6px;border:1px solid #cbd5e1;vertical-align:middle}.slip a{margin-right:6px}.up{display:inline-block;background:#e0e7ff;color:#3730a3;border-radius:8px;padding:4px 10px;font-size:13px;cursor:pointer;font-weight:600}.up input{display:none}.adm{background:#fef3c7!important;color:#92400e!important}
 .tag{background:#fde68a;color:#78350f;border-radius:6px;padding:1px 6px;font-size:12px}
 h3{margin:4px 0 0;font-size:16px}
 </style>
@@ -93,10 +94,11 @@ h3{margin:4px 0 0;font-size:16px}
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <button class="sec" id="reset" type="button">ล้างตัวกรอง</button>
         <button class="sec" id="reload" type="button">🔄 โหลดใหม่</button>
+        <button class="sec" id="adm" type="button">🔑 โหมดแอดมิน (อัปสลิป)</button>
         <button class="sec" id="csv" type="button">⬇️ ส่งออก CSV</button>
         <span class="hint" id="count"></span>
       </div>
-      <div class="tw"><table><thead><tr><th>#</th><th>ชื่อ-สกุล</th><th>รหัส นศ.</th><th>ธนาคาร</th><th>เลขบัญชี</th><th>ส่งเมื่อ</th></tr></thead><tbody id="tb"></tbody></table></div>
+      <div class="tw"><table><thead><tr><th>#</th><th>ชื่อ-สกุล</th><th>รหัส นศ.</th><th>ธนาคาร</th><th>เลขบัญชี</th><th>ส่งเมื่อ</th><th>สลิปโอนเงิน</th></tr></thead><tbody id="tb"></tbody></table></div>
     </div>
   </div>
 </div>
@@ -130,6 +132,7 @@ f.addEventListener('submit',async e=>{
 });
 
 /* dashboard */
+let ADM='',sbA=null;const BASE='https://rgcqxabtslujjtuzhpgb.supabase.co/storage/v1/object/public/slips/';
 let ALL=[],dupIds=new Set();
 async function load(){
   const {data,error}=await sb.from('bank_survey_m1').select('*').order('created_at',{ascending:false}).limit(5000);
@@ -157,17 +160,60 @@ function render(){
   $('bars').innerHTML=Object.entries(banks).sort((a,b)=>b[1]-a[1]).map(([k,v])=>
     `<div class="b" data-b="${esc(k)}"><span>${esc(k)}</span><div class="t"><div style="width:${v/max*100}%"></div></div><b>${v}</b></div>`).join('')||'<div class="hint">ยังไม่มีข้อมูล</div>';
   const full=$('fs').checked;
-  $('tb').innerHTML=rows.map((r,i)=>`<tr class="${dupIds.has(r.student_id)?'dup':''}"><td>${i+1}</td><td>${esc(r.prefix+r.first_name+' '+r.last_name)}</td><td>${esc(r.student_id)}${dupIds.has(r.student_id)?' <span class="tag">ซ้ำ</span>':''}</td><td>${esc(r.bank_name)}</td><td>${full?esc(r.account_no):'••••'+esc(r.account_no.slice(-4))}</td><td>${new Date(r.created_at).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'})}</td></tr>`).join('');
+  $('tb').innerHTML=rows.map((r,i)=>`<tr class="${dupIds.has(r.student_id)?'dup':''}"><td>${i+1}</td><td>${esc(r.prefix+r.first_name+' '+r.last_name)}</td><td>${esc(r.student_id)}${dupIds.has(r.student_id)?' <span class="tag">ซ้ำ</span>':''}</td><td>${esc(r.bank_name)}</td><td>${full?esc(r.account_no):'••••'+esc(r.account_no.slice(-4))}</td><td>${new Date(r.created_at).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'})}</td><td class="slip">${slipCell(r)}</td></tr>`).join('');
   $('count').textContent=`แสดง ${rows.length} จาก ${ALL.length} รายการ`;
 }
 ['q','fb','fp','fd','fs'].forEach(i=>$(i).addEventListener('input',render));
 $('bars').onclick=e=>{const b=e.target.closest('.b');if(b){$('fb').value=b.dataset.b;render()}};
 $('reset').onclick=()=>{$('q').value='';$('fb').value='';$('fp').value='';$('fd').checked=false;render()};
+function slipCell(r){
+  let h='';
+  if(r.slip_path)h+=`<a href="${BASE+encodeURI(r.slip_path)}" target="_blank" rel="noopener"><img src="${BASE+encodeURI(r.slip_path)}" alt="สลิป" loading="lazy"></a>`;
+  else if(!ADM)h+='<span class="hint">—</span>';
+  if(ADM)h+=`<label class="up">${r.slip_path?'🔁 เปลี่ยน':'📎 อัปสลิป'}<input type="file" accept="image/*" data-id="${r.id}"></label>`+(r.slip_path?` <span class="up" data-del="${r.id}">🗑</span>`:'');
+  return h;
+}
+$('adm').onclick=async()=>{
+  if(ADM){ADM='';sbA=null;try{localStorage.removeItem('slipAdm')}catch(e){}$('adm').textContent='🔑 โหมดแอดมิน (อัปสลิป)';$('adm').classList.remove('adm');render();return}
+  const p=prompt('กรอก PIN แอดมิน');if(!p)return;
+  const {data}=await sb.rpc('check_slip_admin',{p_pin:p});
+  if(!data){alert('PIN ไม่ถูกต้อง');return}
+  setAdmin(p);try{localStorage.setItem('slipAdm',JSON.stringify({p,d:new Date().toDateString()}))}catch(e){}
+};
+function setAdmin(p){
+  ADM=p;sbA=supabase.createClient("https://rgcqxabtslujjtuzhpgb.supabase.co","sb_publishable_0mExBgK_tn1gEmGdi9bvJg_Hb0bU4T3",{global:{headers:{'x-admin-pin':p}}});
+  $('adm').textContent='✅ แอดมิน (กดเพื่อออก)';$('adm').classList.add('adm');render();
+}
+try{const s=JSON.parse(localStorage.getItem('slipAdm')||'null');
+  if(s&&s.d===new Date().toDateString())sb.rpc('check_slip_admin',{p_pin:s.p}).then(r=>{if(r.data)setAdmin(s.p);else localStorage.removeItem('slipAdm')});
+  else localStorage.removeItem('slipAdm')}catch(e){}
+$('tb').addEventListener('change',async e=>{
+  const i=e.target;if(!i.matches('input[type=file]')||!i.files[0])return;
+  const file=i.files[0],id=+i.dataset.id,row=ALL.find(r=>r.id===id);
+  if(file.size>5*1024*1024)return alert('ไฟล์ใหญ่เกิน 5 MB');
+  const ext=(file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const path=`${id}-${Date.now()}.${ext}`;
+  i.parentElement.textContent='กำลังอัป...';
+  const up=await sbA.storage.from('slips').upload(path,file,{contentType:file.type});
+  if(up.error){alert('อัปไม่สำเร็จ: '+up.error.message);return render()}
+  const r=await sbA.rpc('set_slip',{p_id:id,p_path:path,p_pin:ADM});
+  if(r.error){alert('บันทึกไม่สำเร็จ: '+r.error.message);return render()}
+  if(row&&row.slip_path)sbA.storage.from('slips').remove([row.slip_path]);
+  await load();
+});
+$('tb').addEventListener('click',async e=>{
+  const d=e.target.closest('[data-del]');if(!d||!ADM)return;
+  const id=+d.dataset.del,row=ALL.find(r=>r.id===id);
+  if(!confirm('ลบสลิปของรายการนี้?'))return;
+  await sbA.rpc('set_slip',{p_id:id,p_path:null,p_pin:ADM});
+  if(row&&row.slip_path)await sbA.storage.from('slips').remove([row.slip_path]);
+  await load();
+});
 $('reload').onclick=load;
 $('csv').onclick=()=>{
-  const rows=filtered(),h=['คำนำหน้า','ชื่อ','สกุล','รหัสนักศึกษา','ธนาคาร','เลขบัญชี','ส่งเมื่อ'];
+  const rows=filtered(),h=['คำนำหน้า','ชื่อ','สกุล','รหัสนักศึกษา','ธนาคาร','เลขบัญชี','ส่งเมื่อ','สลิป'];
   const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
-  const t=[h.map(q).join(',')].concat(rows.map(r=>[r.prefix,r.first_name,r.last_name,"'"+r.student_id,r.bank_name,"'"+r.account_no,r.created_at].map(q).join(','))).join('\n');
+  const t=[h.map(q).join(',')].concat(rows.map(r=>[r.prefix,r.first_name,r.last_name,"'"+r.student_id,r.bank_name,"'"+r.account_no,r.created_at,r.slip_path?BASE+r.slip_path:''].map(q).join(','))).join('\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+t],{type:'text/csv;charset=utf-8'}));a.download='bank_survey_m1.csv';a.click();
 };
 </script>
