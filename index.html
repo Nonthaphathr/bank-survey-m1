@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>สำรวจเลขบัญชีสมาชิก ป.โท ห้อง 1</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:'Sarabun',sans-serif;background:#eef2f7;color:#1f2937;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.card{max-width:520px;margin:0 auto;background:#fff;border-radius:16px;box-shadow:0 4px 20px rgba(0,0,0,.08);overflow:hidden}
+.card.wide{max-width:960px}
+.head{background:linear-gradient(135deg,#1d4ed8,#6366f1);color:#fff;padding:20px}
+.head h1{margin:0;font-size:20px}.head p{margin:6px 0 0;font-size:14px;opacity:.9}
+.tabs{display:flex;background:#e0e7ff}
+.tabs button{flex:1;border-radius:0;background:transparent;color:#3730a3;font-size:16px;padding:12px}
+.tabs button.on{background:#fff;box-shadow:inset 0 -3px #4f46e5}
+.pad{padding:20px;display:grid;gap:14px}
+label{font-weight:600;font-size:15px;display:block;margin-bottom:5px}
+label i{color:#dc2626;font-style:normal}
+input,select{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1.5px solid #cbd5e1;border-radius:10px;background:#fff}
+input:focus,select:focus{outline:none;border-color:#4f46e5;box-shadow:0 0 0 3px rgba(79,70,229,.15)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:12.5px;color:#64748b;margin-top:4px}
+button{font:inherit;font-weight:700;font-size:17px;padding:13px;border:0;border-radius:12px;background:#4f46e5;color:#fff;cursor:pointer}
+button.sec{background:#e2e8f0;color:#1e293b;font-size:15px;padding:10px 14px}
+button:disabled{opacity:.6}
+.msg{display:none;padding:12px;border-radius:10px;font-size:15px}
+.ok{background:#dcfce7;color:#166534}.err{background:#fee2e2;color:#991b1b}
+.hide{display:none!important}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.kpi{background:#f1f5f9;border-radius:12px;padding:12px;text-align:center}
+.kpi b{display:block;font-size:26px;color:#4338ca}.kpi span{font-size:13px;color:#475569}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end}
+.chk{display:flex;gap:8px;align-items:center;font-weight:400;margin:0}.chk input{width:auto}
+.bars .b{display:grid;grid-template-columns:minmax(110px,40%) 1fr 32px;gap:8px;align-items:center;font-size:14px;margin:5px 0;cursor:pointer}
+.bars .b:hover .t{background:#c7d2fe}
+.bars .t{background:#e0e7ff;border-radius:6px;height:16px;overflow:hidden}
+.bars .t div{background:#4f46e5;height:100%}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #e5e7eb;white-space:nowrap}
+th{background:#f8fafc;position:sticky;top:0}
+tr.dup td{background:#fef9c3}
+.tag{background:#fde68a;color:#78350f;border-radius:6px;padding:1px 6px;font-size:12px}
+h3{margin:4px 0 0;font-size:16px}
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="head"><h1>📒 สำรวจเลขบัญชีสมาชิก ป.โท ห้อง 1</h1><p>กรุณากรอกข้อมูลให้ครบถ้วนและตรวจสอบความถูกต้องก่อนกดส่ง</p></div>
+  <div class="tabs"><button id="t1" class="on" type="button">📝 กรอกข้อมูล</button><button id="t2" type="button">📊 Dashboard</button></div>
+
+  <!-- ฟอร์ม -->
+  <form id="f" class="pad" autocomplete="off">
+    <div><label>คำนำหน้า <i>*</i></label>
+      <input name="prefix" list="prefixes" placeholder="เลือกหรือพิมพ์ เช่น นาย" required>
+      <datalist id="prefixes"><option value="นาย"><option value="นาง"><option value="นางสาว"><option value="ดร."><option value="ว่าที่ร้อยตรี"></datalist></div>
+    <div class="row">
+      <div><label>ชื่อ <i>*</i></label><input name="first_name" required></div>
+      <div><label>สกุล <i>*</i></label><input name="last_name" required></div>
+    </div>
+    <div><label>รหัสประจำตัวนักศึกษา <i>*</i></label>
+      <input name="student_id" inputmode="numeric" pattern="[0-9]{6,15}" maxlength="15" placeholder="ตัวเลข 6–15 หลัก" required></div>
+    <div><label>บัญชีธนาคาร <i>*</i></label>
+      <input name="bank_name" list="banks" placeholder="เลือกหรือพิมพ์ชื่อธนาคารเพิ่มเอง" required>
+      <datalist id="banks">
+        <option value="ธนาคารกรุงไทย"><option value="ธนาคารกสิกรไทย"><option value="ธนาคารไทยพาณิชย์"><option value="ธนาคารกรุงเทพ"><option value="ธนาคารกรุงศรีอยุธยา"><option value="ธนาคารทหารไทยธนชาต (ttb)"><option value="ธนาคารออมสิน"><option value="ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร (ธ.ก.ส.)"><option value="ธนาคารอาคารสงเคราะห์ (ธอส.)"><option value="ธนาคารยูโอบี"><option value="ธนาคารซีไอเอ็มบี ไทย"><option value="ธนาคารอิสลามแห่งประเทศไทย"><option value="ธนาคารแลนด์ แอนด์ เฮ้าส์"><option value="ธนาคารทิสโก้"><option value="ธนาคารเกียรตินาคินภัทร">
+      </datalist>
+      <div class="hint">คลิกช่องเพื่อเลือกจากรายการ หรือพิมพ์ชื่อธนาคารที่ไม่มีในรายการได้</div></div>
+    <div><label>เลขบัญชี <i>*</i></label>
+      <input name="account_no" inputmode="numeric" maxlength="20" placeholder="เฉพาะตัวเลข ไม่ต้องใส่ขีด" required>
+      <div class="hint">ตัวเลข 8–20 หลัก ไม่ต้องใส่ขีดหรือเว้นวรรค</div></div>
+    <div id="msg" class="msg"></div>
+    <button id="btn" type="submit">ส่งข้อมูล</button>
+  </form>
+
+  <!-- Dashboard -->
+  <div id="dash" class="pad hide">
+    <div id="gate" class="pad" style="padding:0">
+      <div><label>รหัส PIN ผู้ดูแล</label><input id="pin" type="password" placeholder="กรอก PIN เพื่อดู Dashboard" autocomplete="off"></div>
+      <div id="gmsg" class="msg"></div>
+      <button id="go" type="button">เข้าสู่ Dashboard</button>
+    </div>
+    <div id="board" class="hide" style="display:grid;gap:14px">
+      <div class="kpis" id="kpis"></div>
+      <h3>จำนวนตามธนาคาร <span class="hint">(คลิกแท่งเพื่อกรอง)</span></h3>
+      <div class="bars" id="bars"></div>
+      <h3>ตัวกรอง</h3>
+      <div class="filters">
+        <div><label>ค้นหา</label><input id="q" placeholder="ชื่อ / สกุล / รหัส / เลขบัญชี"></div>
+        <div><label>ธนาคาร</label><select id="fb"></select></div>
+        <div><label>คำนำหน้า</label><select id="fp"></select></div>
+        <label class="chk"><input type="checkbox" id="fd"> เฉพาะรหัสที่ส่งซ้ำ</label>
+        <label class="chk"><input type="checkbox" id="fs"> แสดงเลขบัญชีเต็ม</label>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="sec" id="reset" type="button">ล้างตัวกรอง</button>
+        <button class="sec" id="reload" type="button">🔄 โหลดใหม่</button>
+        <button class="sec" id="csv" type="button">⬇️ ส่งออก CSV</button>
+        <span class="hint" id="count"></span>
+      </div>
+      <div class="tw"><table><thead><tr><th>#</th><th>ชื่อ-สกุล</th><th>รหัส นศ.</th><th>ธนาคาร</th><th>เลขบัญชี</th><th>ส่งเมื่อ</th></tr></thead><tbody id="tb"></tbody></table></div>
+    </div>
+  </div>
+</div>
+<script>
+const sb = supabase.createClient("https://rgcqxabtslujjtuzhpgb.supabase.co","sb_publishable_0mExBgK_tn1gEmGdi9bvJg_Hb0bU4T3");
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function show(el,t,c){el.className='msg '+c;el.textContent=t;el.style.display='block'}
+
+/* tabs */
+function tab(n){$('t1').classList.toggle('on',n==1);$('t2').classList.toggle('on',n==2);
+  $('f').classList.toggle('hide',n!=1);$('dash').classList.toggle('hide',n!=2);
+  $('card').classList.toggle('wide',n==2&&!$('board').classList.contains('hide'))}
+$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
+
+/* form */
+const f=$('f');
+['student_id','account_no'].forEach(n=>f[n].addEventListener('input',e=>e.target.value=e.target.value.replace(/\D/g,'')));
+f.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const d=Object.fromEntries(new FormData(f));
+  for(const k in d)d[k]=d[k].trim();
+  if(!/^\d{8,20}$/.test(d.account_no))return show($('msg'),'เลขบัญชีต้องเป็นตัวเลข 8–20 หลัก','err');
+  if(!/^\d{6,15}$/.test(d.student_id))return show($('msg'),'รหัสนักศึกษาต้องเป็นตัวเลข 6–15 หลัก','err');
+  if(!confirm(`ยืนยันส่งข้อมูล\n${d.prefix}${d.first_name} ${d.last_name}\nรหัส ${d.student_id}\n${d.bank_name} ${d.account_no}`))return;
+  $('btn').disabled=true;$('btn').textContent='กำลังส่ง...';
+  const {error}=await sb.from('bank_survey_m1').insert(d);
+  $('btn').disabled=false;$('btn').textContent='ส่งข้อมูล';
+  if(error)return show($('msg'),'ส่งไม่สำเร็จ: '+error.message,'err');
+  f.reset();show($('msg'),'✅ ส่งข้อมูลเรียบร้อยแล้ว ขอบคุณค่ะ','ok');
+});
+
+/* dashboard */
+let ALL=[],PIN='',dupIds=new Set();
+async function load(){
+  const {data,error}=await sb.rpc('get_bank_survey',{p_pin:PIN});
+  if(error){show($('gmsg'),error.message.includes('PIN')?'PIN ไม่ถูกต้อง':'โหลดไม่สำเร็จ: '+error.message,'err');return false}
+  ALL=data;
+  const c={};ALL.forEach(r=>c[r.student_id]=(c[r.student_id]||0)+1);
+  dupIds=new Set(Object.keys(c).filter(k=>c[k]>1));
+  fill($('fb'),'ทุกธนาคาร',[...new Set(ALL.map(r=>r.bank_name))].sort());
+  fill($('fp'),'ทุกคำนำหน้า',[...new Set(ALL.map(r=>r.prefix))].sort());
+  render();return true;
+}
+function fill(sel,all,vals){const cur=sel.value;sel.innerHTML=`<option value="">${all}</option>`+vals.map(v=>`<option>${esc(v)}</option>`).join('');sel.value=vals.includes(cur)?cur:''}
+function filtered(){
+  const q=$('q').value.trim().toLowerCase(),b=$('fb').value,p=$('fp').value,d=$('fd').checked;
+  return ALL.filter(r=>(!b||r.bank_name===b)&&(!p||r.prefix===p)&&(!d||dupIds.has(r.student_id))&&
+    (!q||(r.first_name+' '+r.last_name+' '+r.student_id+' '+r.account_no).toLowerCase().includes(q)));
+}
+function render(){
+  const rows=filtered();
+  const students=new Set(ALL.map(r=>r.student_id)).size,banks={};
+  ALL.forEach(r=>banks[r.bank_name]=(banks[r.bank_name]||0)+1);
+  $('kpis').innerHTML=[['รายการทั้งหมด',ALL.length],['นักศึกษาที่ส่งแล้ว',students],['รหัสที่ส่งซ้ำ',dupIds.size],['จำนวนธนาคาร',Object.keys(banks).length]]
+    .map(([l,v])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
+  const max=Math.max(1,...Object.values(banks));
+  $('bars').innerHTML=Object.entries(banks).sort((a,b)=>b[1]-a[1]).map(([k,v])=>
+    `<div class="b" data-b="${esc(k)}"><span>${esc(k)}</span><div class="t"><div style="width:${v/max*100}%"></div></div><b>${v}</b></div>`).join('')||'<div class="hint">ยังไม่มีข้อมูล</div>';
+  const full=$('fs').checked;
+  $('tb').innerHTML=rows.map((r,i)=>`<tr class="${dupIds.has(r.student_id)?'dup':''}"><td>${i+1}</td><td>${esc(r.prefix+r.first_name+' '+r.last_name)}</td><td>${esc(r.student_id)}${dupIds.has(r.student_id)?' <span class="tag">ซ้ำ</span>':''}</td><td>${esc(r.bank_name)}</td><td>${full?esc(r.account_no):'••••'+esc(r.account_no.slice(-4))}</td><td>${new Date(r.created_at).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'})}</td></tr>`).join('');
+  $('count').textContent=`แสดง ${rows.length} จาก ${ALL.length} รายการ`;
+}
+$('go').onclick=async()=>{
+  PIN=$('pin').value;$('go').disabled=true;
+  const ok=await load();$('go').disabled=false;
+  if(ok){$('gate').classList.add('hide');$('board').classList.remove('hide');$('card').classList.add('wide')}
+};
+$('pin').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
+['q','fb','fp','fd','fs'].forEach(i=>$(i).addEventListener('input',render));
+$('bars').onclick=e=>{const b=e.target.closest('.b');if(b){$('fb').value=b.dataset.b;render()}};
+$('reset').onclick=()=>{$('q').value='';$('fb').value='';$('fp').value='';$('fd').checked=false;render()};
+$('reload').onclick=load;
+$('csv').onclick=()=>{
+  const rows=filtered(),h=['คำนำหน้า','ชื่อ','สกุล','รหัสนักศึกษา','ธนาคาร','เลขบัญชี','ส่งเมื่อ'];
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const t=[h.map(q).join(',')].concat(rows.map(r=>[r.prefix,r.first_name,r.last_name,"'"+r.student_id,r.bank_name,"'"+r.account_no,r.created_at].map(q).join(','))).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+t],{type:'text/csv;charset=utf-8'}));a.download='bank_survey_m1.csv';a.click();
+};
+</script>
+</body>
+</html>
